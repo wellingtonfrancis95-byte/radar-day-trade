@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Radar Day Trade - Ao Vivo & B3</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    header { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px 14px; border-radius: 10px; gap: 8px; flex-wrap: wrap; }
+    .ticker-info h1 { font-size: 1.2rem; color: #38bdf8; }
+    .ticker-info span { font-size: 0.72rem; color: #94a3b8; display: block; margin-top: 2px; }
+    .badge-real { color: #34d399 !important; font-weight: 600; }
+    .badge-sim { color: #fbbf24 !important; font-weight: 600; }
+    .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    input, select, button { border: none; border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; }
+    input, select { background: #334155; color: #fff; text-transform: uppercase; font-weight: bold; }
+    #ticker-input { width: 106px; }
+    #tf-select { width: 62px; }
+    #refresh-interval { width: 62px; font-size: 0.76rem; }
+    button { background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    button:active { opacity: 0.85; }
+    .btn-live { background: #334155; color: #94a3b8; font-size: 0.75rem; padding: 8px; }
+    .btn-live.active { background: #0f766e; color: #ecfdf5; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.75rem; background: #1e293b; padding: 8px 12px; border-radius: 8px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+    #chart-container { width: 100%; height: 290px; background: #1e293b; border-radius: 10px; overflow: hidden; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .metric-card { background: #1e293b; padding: 8px; border-radius: 8px; text-align: center; }
+    .metric-card small { display: block; font-size: 0.68rem; color: #94a3b8; }
+    .metric-card strong { font-size: 0.84rem; color: #f8fafc; }
+
+    .ai-box { background: #1e293b; padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px; border: 1px solid #334155; }
+    .keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .keys-grid input { text-transform: none; font-weight: normal; font-size: 0.76rem; width: 100%; }
+    .ai-actions { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+    .btn-ai { background: linear-gradient(135deg, #10b981, #059669); width: 100%; padding: 12px; font-size: 0.92rem; }
+    .btn-ai-auto { background: #334155; color: #94a3b8; font-size: 0.76rem; padding: 0 12px; }
+    .btn-ai-auto.active { background: #7c3aed; color: #f5f3ff; }
+
+    .signal-banner { display: none; padding: 10px 12px; border-radius: 8px; text-align: center; font-weight: 800; font-size: 0.96rem; letter-spacing: 0.4px; }
+    .sig-buy { background: rgba(16, 185, 129, 0.18); border: 1px solid #10b981; color: #34d399; }
+    .sig-sell { background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #f87171; }
+    .sig-wait { background: rgba(245, 158, 11, 0.18); border: 1px solid #f59e0b; color: #fbbf24; }
+
+    #ai-output { font-size: 0.85rem; line-height: 1.45; color: #e2e8f0; white-space: pre-line; background: #0f172a; padding: 10px; border-radius: 8px; display: none; }
+    #ai-output strong { color: #38bdf8; }
+    .warn { font-size: 0.72rem; color: #fbbf24; text-align: center; line-height: 1.35; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="ticker-info">
+      <h1 id="title-ticker">BTC-USDT</h1>
+      <span id="status-text">Conectando ao vivo...</span>
+    </div>
+    <div class="controls">
+      <input type="text" id="ticker-input" list="market-tickers" value="BTC-USDT" placeholder="Ativo" onfocus="this.select()" onkeydown="if(event.key==='Enter') loadMarketData()" />
+      <datalist id="market-tickers">
+        <option value="BTC-USDT"></option>
+        <option value="ETH-USDT"></option>
+        <option value="SOL-USDT"></option>
+        <option value="XRP-USDT"></option>
+        <option value="DOGE-USDT"></option>
+        <option value="BNB-USDT"></option>
+        <option value="ADA-USDT"></option>
+        <option value="AVAX-USDT"></option>
+        <option value="PETR4"></option>
+        <option value="BAZA3"></option>
+        <option value="VALE3"></option>
+        <option value="ITUB4"></option>
+        <option value="BBDC4"></option>
+        <option value="BBAS3"></option>
+        <option value="B3SA3"></option>
+        <option value="WEGE3"></option>
+        <option value="PRIO3"></option>
+        <option value="MXRF11"></option>
+      </datalist>
+      <select id="tf-select" onchange="loadMarketData()">
+        <option value="1m">1m</option>
+        <option value="5m" selected>5m</option>
+        <option value="15m">15m</option>
+        <option value="60m">1h</option>
+      </select>
+      <button onclick="loadMarketData()">Atualizar</button>
+      <select id="refresh-interval" onchange="updateRefreshInterval()" title="Intervalo de fallback B3">
+        <option value="10">10s</option>
+        <option value="15">15s</option>
+        <option value="30" selected>30s</option>
+      </select>
+      <button id="btn-auto" class="btn-live active" onclick="toggleAutoRefresh()" title="Ativar/pausar auto-atualização">AUTO ON</button>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span><i class="dot" style="background:#38bdf8"></i>EMA 9</span>
+    <span><i class="dot" style="background:#f59e0b"></i>EMA 21</span>
+    <span><i class="dot" style="background:#a855f7"></i>VWAP (dia)</span>
+    <span><i class="dot" style="background:#10b981"></i>IFR (14)</span>
+  </div>
+
+  <div id="chart-container"></div>
+
+  <div class="metrics">
+    <div class="metric-card"><small>Último</small><strong id="m-close">-</strong></div>
+    <div class="metric-card"><small>EMA 9 / 21</small><strong id="m-ema">-</strong></div>
+    <div class="metric-card"><small>VWAP (dia)</small><strong id="m-vwap">-</strong></div>
+    <div class="metric-card"><small>IFR (14)</small><strong id="m-rsi">-</strong></div>
+  </div>
+
+  <div class="ai-box">
+    <div class="keys-grid">
+      <input type="password" id="gemini-key" placeholder="API Key Google AI Studio" />
+      <input type="password" id="brapi-token" placeholder="Token Brapi.dev (para B3)" onchange="saveBrapiToken()" />
+    </div>
+    <div class="ai-actions">
+      <button class="btn-ai" onclick="analyzeWithAI(false)">Gerar Gatilho / Direção IA</button>
+      <button id="btn-ai-auto" class="btn-ai-auto" onclick="toggleAutoAI()" title="Reanalisar automaticamente">IA AUTO OFF</button>
+    </div>
+    <div id="signal-banner" class="signal-banner"></div>
+    <div id="ai-output"></div>
+  </div>
+
+  <p class="warn">Cripto (-USDT) roda ao vivo via WebSocket público da OKX. Ações da B3 usam Brapi/Yahoo com delay padrão de ~15 min.</p>
+
+  <script>
+    const BRT_OFFSET_SEC = -3 * 3600;
+    const KNOWN_CRYPTOS = new Set(['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'ADA', 'AVAX', 'DOT', 'LINK', 'LTC', 'MATIC', 'POL', 'SUI', 'TON', 'SHIB']);
+
+    let chart, candleSeries, ema9Series, ema21Series, vwapSeries;
+    let latestCandles = [];
+    let autoRefreshTimer = null;
+    let isAutoRefresh = true;
+    let isAutoAI = false;
+    let lastAICallTs = 0;
+
+    let okxSocket = null;
+    let okxPingTimer = null;
+    let activeStreamId = 0;
+
+    let latestIndicators = {
+      ticker: 'BTC-USDT',
+      isCrypto: true,
+      currencyPrefix: '$',
+      decimals: 2,
+      interval: '5m',
+      close: null,
+      ema9: null,
+      ema21: null,
+      vwap: null,
+      rsi: null,
+      lastCandleTime: '',
+      sourceName: 'OKX AO VIVO',
+      isSimulated: false
+    };
+
+    function normalizeSymbol(raw) {
+      let clean = raw.trim().toUpperCase().replace(/\.SA$/, '');
+      if (!clean) clean = 'BTC-USDT';
+      if (KNOWN_CRYPTOS.has(clean)) clean = `${clean}-USDT`;
+      if (clean.endsWith('USDT') && !clean.includes('-')) {
+        clean = clean.replace(/USDT$/, '-USDT');
+      }
+      const isCrypto = clean.includes('-USDT') || clean.includes('-USD');
+      return { symbol: clean, isCrypto };
+    }
+
+    function getDecimalsForPrice(price) {
+      if (price >= 100) return 2;
+      if (price >= 1) return 3;
+      return 5;
+    }
+
+    function saveBrapiToken() {
+      const tok = document.getElementById('brapi-token').value.trim();
+      localStorage.setItem('brapi_token_saved', tok);
+      loadMarketData();
+    }
+
+    function closeOkxSocket() {
+      if (okxPingTimer) {
+        clearInterval(okxPingTimer);
+        okxPingTimer = null;
+      }
+      if (okxSocket) {
+        try { okxSocket.close(); } catch (e) {}
+        okxSocket = null;
+      }
+    }
+
+    function initChart() {
+      const container = document.getElementById('chart-container');
+      chart = LightweightCharts.createChart(container, {
+        layout: { background: { color: '#1e293b' }, textColor: '#cbd5e1' },
+        grid: { vertLines: { color: '#334155' }, horzLines: { color: '#334155' } },
+        timeScale: { timeVisible: true, secondsVisible: false },
+        rightPriceScale: { borderColor: '#475569' }
+      });
+
+      candleSeries = chart.addCandlestickSeries({
+        upColor: '#10b981', downColor: '#ef4444', borderVisible: false,
+        wickUpColor: '#10b981', wickDownColor: '#ef4444'
+      });
+      ema9Series = chart.addLineSeries({ color: '#38bdf8', lineWidth: 2 });
+      ema21Series = chart.addLineSeries({ color: '#f59e0b', lineWidth: 2 });
+      vwapSeries = chart.addLineSeries({ color: '#a855f7', lineWidth: 2, lineStyle: 2 });
+    }
+
+    function applyPricePrecision(decimals) {
+      const minMove = Number((1 / Math.pow(10, decimals)).toFixed(decimals));
+      const priceFormat = { type: 'price', precision: decimals, minMove };
+      candleSeries.applyOptions({ priceFormat });
+      ema9Series.applyOptions({ priceFormat });
+      ema21Series.applyOptions({ priceFormat });
+      vwapSeries.applyOptions({ priceFormat });
+    }
+
+    function getBrtDateParts(shiftedUnixSec) {
+      const d = new Date(shiftedUnixSec * 1000);
+      const yyyy = d.getUTCFullYear();
+      const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(d.getUTCDate()).padStart(2, '0');
+      const hh = String(d.getUTCHours()).padStart(2, '0');
+      const min = String(d.getUTCMinutes()).padStart(2, '0');
+      return { dayKey: `${yyyy}-${mm}-${dd}`, timeStr: `${hh}:${min}` };
+    }
+
+    function calcEMA(data, period, decimals = 2) {
+      if (!data.length) return [];
+      const k = 2 / (period + 1);
+      let emaArray = [];
+      let prevEma = data[0].close;
+      for (let i = 0; i < data.length; i++) {
+        const val = i === 0 ? data[i].close : data[i].close * k + prevEma * (1 - k);
+        prevEma = val;
+        emaArray.push({ time: data[i].time, value: Number(val.toFixed(decimals)) });
+      }
+      return emaArray;
+    }
+
+    function calcVWAP(data, decimals = 2) {
+      if (!data.length) return [];
+      const currentSessionDay = getBrtDateParts(data[data.length - 1].time).dayKey;
+      let cumPV = 0;
+      let cumVol = 0;
+      const result = [];
+
+      for (let i = 0; i < data.length; i++) {
+        const c = data[i];
+        const { dayKey } = getBrtDateParts(c.time);
+        if (dayKey !== currentSessionDay) continue;
+        const typicalPrice = (c.high + c.low + c.close) / 3;
+        const vol = c.volume > 0 ? c.volume : 1;
+        cumPV += typicalPrice * vol;
+        cumVol += vol;
+        result.push({ time: c.time, value: Number((cumPV / cumVol).toFixed(decimals)) });
+      }
+      return result;
+    }
+
+    function calcRSI(data, period = 14) {
+      if (data.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = data.length - period; i < data.length; i++) {
+        const diff = data[i].close - data[i - 1].close;
+        if (diff >= 0) gains += diff; else losses -= diff;
+      }
+      if (losses === 0) return 100;
+      const rs = (gains / period) / (losses / period);
+      return Number((100 - (100 / (1 + rs))).toFixed(1));
+    }
+
+    function renderIndicatorsAndCards(fitView = false) {
+      if (!latestCandles.length) return;
+      const last = latestCandles[latestCandles.length - 1];
+      const decimals = getDecimalsForPrice(last.close);
+      const prefix = latestIndicators.isCrypto ? '$' : 'R$ ';
+
+      applyPricePrecision(decimals);
+
+      const ema9 = calcEMA(latestCandles, 9, decimals);
+      const ema21 = calcEMA(latestCandles, 21, decimals);
+      const vwap = calcVWAP(latestCandles, decimals);
+      const rsi = calcRSI(latestCandles, 14);
+
+      candleSeries.setData(latestCandles);
+      ema9Series.setData(ema9);
+      ema21Series.setData(ema21);
+      vwapSeries.setData(vwap);
+      if (fitView) chart.timeScale().fitContent();
+
+      const lastEma9 = ema9[ema9.length - 1].value;
+      const lastEma21 = ema21[ema21.length - 1].value;
+      const lastVwap = vwap.length ? vwap[vwap.length - 1].value : last.close;
+      const { timeStr: candleHora } = getBrtDateParts(last.time);
+
+      latestIndicators.decimals = decimals;
+      latestIndicators.currencyPrefix = prefix;
+      latestIndicators.close = last.close;
+      latestIndicators.ema9 = lastEma9;
+      latestIndicators.ema21 = lastEma21;
+      latestIndicators.vwap = lastVwap;
+      latestIndicators.rsi = rsi;
+      latestIndicators.lastCandleTime = candleHora;
+
+      document.getElementById('m-close').innerText = `${prefix}${last.close.toFixed(decimals)}`;
+      document.getElementById('m-ema').innerText = `${lastEma9.toFixed(decimals)} / ${lastEma21.toFixed(decimals)}`;
+      document.getElementById('m-vwap').innerText = `${prefix}${lastVwap.toFixed(decimals)}`;
+      document.getElementById('m-rsi').innerText = rsi;
+
+      const statusEl = document.getElementById('status-text');
+      if (latestIndicators.isSimulated) {
+        statusEl.className = 'badge-sim';
+      } else {
+        statusEl.className = 'badge-real';
+        if (latestIndicators.isCrypto) {
+          statusEl.innerText = `AO VIVO • OKX WebSocket • ${candleHora}`;
+        } else {
+          statusEl.innerText = `${latestIndicators.sourceName} • Candle ${candleHora} (delay ~15m)`;
+        }
+      }
+
+      if (isAutoAI && !latestIndicators.isSimulated && Date.now() - lastAICallTs >= 20000) {
+        analyzeWithAI(true);
+      }
+    }
+
+    function mapIntervalToOkx(interval) {
+      if (interval === '1m') return '1m';
+      if (interval === '15m') return '15m';
+      if (interval === '60m') return '1H';
+      return '5m';
+    }
+
+    // 1) Histórico + WebSocket ao vivo para Cripto via OKX
+    async function loadCryptoLive(symbol, interval, streamId) {
+      const okxBar = mapIntervalToOkx(interval);
+      const restUrl = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(symbol)}&bar=${okxBar}&limit=100`;
+
+      try {
+        const res = await fetch(restUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`OKX HTTP ${res.status}`);
+        const json = await res.json();
+        if (json.code !== '0' || !Array.isArray(json.data) || !json.data.length) {
+          throw new Error(json.msg || 'Par não encontrado na OKX');
+        }
+
+        if (streamId !== activeStreamId) return;
+
+        // OKX retorna do mais recente para o mais antigo: [ts, o, h, l, c, vol, ...]
+        const candles = json.data
+          .map(row => ({
+            time: Math.floor(Number(row[0]) / 1000) + BRT_OFFSET_SEC,
+            open: Number(row[1]),
+            high: Number(row[2]),
+            low: Number(row[3]),
+            close: Number(row[4]),
+            volume: Number(row[5]) || 0
+          }))
+          .sort((a, b) => a.time - b.time);
+
+        latestCandles = candles;
+        latestIndicators.isSimulated = false;
+        latestIndicators.sourceName = 'OKX AO VIVO';
+        renderIndicatorsAndCards(true);
+
+        // Conecta WebSocket público para atualização tick a tick em tempo real
+        const channel = `candle${okxBar}`;
+        okxSocket = new WebSocket('wss://ws.okx.com:8443/ws/v5/business');
+
+        okxSocket.onopen = () => {
+          if (streamId !== activeStreamId) return;
+          okxSocket.send(JSON.stringify({
+            op: 'subscribe',
+            args: [{ channel, instId: symbol }]
+          }));
+          okxPingTimer = setInterval(() => {
+            if (okxSocket && okxSocket.readyState === WebSocket.OPEN) {
+              okxSocket.send('ping');
+            }
+          }, 20000);
+        };
+
+        okxSocket.onmessage = (evt) => {
+          if (streamId !== activeStreamId || evt.data === 'pong') return;
+          try {
+            const msg = JSON.parse(evt.data);
+            const row = msg?.data?.[0];
+            if (!Array.isArray(row) || row.length < 6) return;
+
+            const liveCandle = {
+              time: Math.floor(Number(row[0]) / 1000) + BRT_OFFSET_SEC,
+              open: Number(row[1]),
+              high: Number(row[2]),
+              low: Number(row[3]),
+              close: Number(row[4]),
+              volume: Number(row[5]) || 0
+            };
+
+            const lastIdx = latestCandles.length - 1;
+            if (lastIdx >= 0 && latestCandles[lastIdx].time === liveCandle.time) {
+              latestCandles[lastIdx] = liveCandle;
+            } else if (lastIdx < 0 || liveCandle.time > latestCandles[lastIdx].time) {
+              latestCandles.push(liveCandle);
+              if (latestCandles.length > 150) latestCandles.shift();
+            }
+
+            renderIndicatorsAndCards(false);
+          } catch (e) {}
+        };
+
+        okxSocket.onerror = () => {
+          if (streamId !== activeStreamId) return;
+          document.getElementById('status-text').innerText = 'OKX REST ativo (reconectando WS...)';
+        };
+      } catch (err) {
+        if (streamId !== activeStreamId) return;
+        const statusEl = document.getElementById('status-text');
+        statusEl.className = 'badge-sim';
+        statusEl.innerText = `Erro OKX (${err.message}) — verifique o par (ex: BTC-USDT)`;
+      }
+    }
+
+    function generateFallbackCandles(ticker, interval) {
+      const stepSec = interval === '60m' ? 3600 : interval === '15m' ? 900 : interval === '1m' ? 60 : 300;
+      const nowBrtSec = Math.floor(Date.now() / 1000) + BRT_OFFSET_SEC;
+      let price = ticker === 'PETR4' ? 40.50 : ticker === 'BAZA3' ? 76.40 : ticker.endsWith('11') ? 10.20 : 35.80;
+      const candles = [];
+      for (let i = 60; i >= 0; i--) {
+        const time = nowBrtSec - (i * stepSec);
+        const drift = Math.sin(i / 6) * 0.25 + (Math.random() - 0.48) * 0.45;
+        const open = Number(price.toFixed(2));
+        const close = Number((open + drift).toFixed(2));
+        const high = Number((Math.max(open, close) + Math.random() * 0.22).toFixed(2));
+        const low = Number((Math.min(open, close) - Math.random() * 0.22).toFixed(2));
+        const volume = Math.floor(400 + Math.random() * 2800);
+        candles.push({ time, open, high, low, close, volume });
+        price = close;
+      }
+      return candles;
+    }
+
+    async function fetchFromBrapi(ticker, interval) {
+      const token = document.getElementById('brapi-token').value.trim();
+      const brapiInterval = interval === '1m' ? '5m' : interval;
+      const range = brapiInterval === '60m' ? '5d' : '1d';
+      const tokenParam = token ? `&token=${encodeURIComponent(token)}` : '';
+      const url = `https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?range=${range}&interval=${brapiInterval}${tokenParam}`;
+
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+        clearTimeout(id);
+        if (!res.ok) return { candles: null, error: `Brapi HTTP ${res.status}` };
+        const data = await res.json();
+        const hist = data?.results?.[0]?.historicalDataPrice;
+        if (!Array.isArray(hist) || !hist.length) {
+          return { candles: null, error: 'Brapi sem histórico intraday' };
+        }
+        const candles = hist
+          .filter(h => h.open != null && h.close != null && h.date != null)
+          .map(h => ({
+            time: h.date + BRT_OFFSET_SEC,
+            open: Number(h.open.toFixed(2)),
+            high: Number((h.high ?? h.close).toFixed(2)),
+            low: Number((h.low ?? h.close).toFixed(2)),
+            close: Number(h.close.toFixed(2)),
+            volume: h.volume || 0
+          }))
+          .sort((a, b) => a.time - b.time);
+
+        return candles.length ? { candles, error: null } : { candles: null, error: 'Brapi vazio' };
+      } catch (e) {
+        clearTimeout(id);
+        return { candles: null, error: 'Brapi rede/CORS' };
+      }
+    }
+
+    function extractValidYahooResult(rawData) {
+      if (!rawData) return null;
+      let parsed = rawData;
+      if (typeof parsed.contents === 'string') {
+        try { parsed = JSON.parse(parsed.contents); } catch (e) { return null; }
+      }
+      const result = parsed?.chart?.result?.[0];
+      if (Array.isArray(result?.timestamp) && result.timestamp.length > 0 && result.indicators?.quote?.[0]) {
+        return result;
+      }
+      return null;
+    }
+
+    async function fetchFromYahooProxies(ticker, interval) {
+      const symbol = `${ticker}.SA`;
+      const yahooInterval = interval === '1m' ? '5m' : interval;
+      const range = yahooInterval === '60m' ? '5d' : '1d';
+      const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=${yahooInterval}&range=${range}&_t=${Date.now()}`;
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+      ];
+
+      for (const proxyUrl of proxies) {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), 4500);
+        try {
+          const res = await fetch(proxyUrl, { signal: controller.signal, cache: 'no-store' });
+          clearTimeout(id);
+          if (!res.ok) continue;
+          const text = await res.text();
+          let json;
+          try { json = JSON.parse(text); } catch (e) { continue; }
+          const result = extractValidYahooResult(json);
+          if (result) {
+            const timestamps = result.timestamp || [];
+            const quote = result.indicators?.quote?.[0] || {};
+            const candles = [];
+            for (let i = 0; i < timestamps.length; i++) {
+              if (quote.open?.[i] != null && quote.close?.[i] != null) {
+                candles.push({
+                  time: timestamps[i] + BRT_OFFSET_SEC,
+                  open: Number(quote.open[i].toFixed(2)),
+                  high: Number(quote.high[i].toFixed(2)),
+                  low: Number(quote.low[i].toFixed(2)),
+                  close: Number(quote.close[i].toFixed(2)),
+                  volume: quote.volume?.[i] || 0
+                });
+              }
+            }
+            if (candles.length) return { candles, error: null };
+          }
+        } catch (e) {
+          clearTimeout(id);
+        }
+      }
+      return { candles: null, error: 'Proxies Yahoo falharam' };
+    }
+
+    async function loadMarketData(silent = false) {
+      const { symbol, isCrypto } = normalizeSymbol(document.getElementById('ticker-input').value);
+      const interval = document.getElementById('tf-select').value;
+      const statusEl = document.getElementById('status-text');
+
+      document.getElementById('ticker-input').value = symbol;
+      document.getElementById('title-ticker').innerText = symbol;
+
+      latestIndicators.ticker = symbol;
+      latestIndicators.isCrypto = isCrypto;
+      latestIndicators.interval = interval;
+
+      if (isCrypto) {
+        if (silent && okxSocket && okxSocket.readyState === WebSocket.OPEN) {
+          return; // Já está recebendo ticks ao vivo via WebSocket
+        }
+        closeOkxSocket();
+        activeStreamId++;
+        statusEl.className = '';
+        statusEl.innerText = 'Conectando WebSocket ao vivo (OKX)...';
+        await loadCryptoLive(symbol, interval, activeStreamId);
+        return;
+      }
+
+      // Fluxo B3 (ações/FIIs)
+      closeOkxSocket();
+      activeStreamId++;
+      if (!silent) {
+        statusEl.className = '';
+        statusEl.innerText = 'Buscando dados B3...';
+      }
+
+      let candles = null;
+      let sourceName = '';
+      let diagError = '';
+
+      const brapiRes = await fetchFromBrapi(symbol, interval);
+      if (brapiRes.candles) {
+        candles = brapiRes.candles;
+        sourceName = 'BRAPI REAL';
+      } else {
+        const yahooRes = await fetchFromYahooProxies(symbol, interval);
+        if (yahooRes.candles) {
+          candles = yahooRes.candles;
+          sourceName = 'YAHOO REAL';
+        } else {
+          diagError = `${brapiRes.error} | ${yahooRes.error}`;
+        }
+      }
+
+      let isSimulated = false;
+      if (!candles || !candles.length) {
+        candles = generateFallbackCandles(symbol, interval);
+        isSimulated = true;
+        sourceName = 'SIMULADO';
+      }
+
+      const uniqueMap = new Map();
+      candles.forEach(c => uniqueMap.set(c.time, c));
+      latestCandles = Array.from(uniqueMap.values()).sort((a, b) => a.time - b.time);
+
+      latestIndicators.isSimulated = isSimulated;
+      latestIndicators.sourceName = sourceName;
+      renderIndicatorsAndCards(!silent);
+
+      if (isSimulated) {
+        statusEl.className = 'badge-sim';
+        statusEl.innerText = `SIMULADO (${diagError}) • ${latestIndicators.lastCandleTime}`;
+      }
+    }
+
+    function updateRefreshInterval() {
+      const sec = Number(document.getElementById('refresh-interval').value) || 30;
+      localStorage.setItem('refresh_interval_sec', String(sec));
+      if (isAutoRefresh) startAutoRefresh();
+    }
+
+    function toggleAutoRefresh() {
+      isAutoRefresh = !isAutoRefresh;
+      const btn = document.getElementById('btn-auto');
+      if (isAutoRefresh) {
+        btn.classList.add('active');
+        btn.innerText = 'AUTO ON';
+        startAutoRefresh();
+        if (latestIndicators.isCrypto) loadMarketData(false);
+      } else {
+        btn.classList.remove('active');
+        btn.innerText = 'AUTO OFF';
+        clearInterval(autoRefreshTimer);
+        if (latestIndicators.isCrypto) {
+          closeOkxSocket();
+          document.getElementById('status-text').innerText = 'Stream pausado (AUTO OFF)';
+        }
+      }
+    }
+
+    function toggleAutoAI() {
+      const apiKey = document.getElementById('gemini-key').value.trim();
+      if (!isAutoAI && !apiKey) {
+        alert('Cole sua API Key do Google AI Studio antes de ativar IA AUTO.');
+        return;
+      }
+      isAutoAI = !isAutoAI;
+      const btn = document.getElementById('btn-ai-auto');
+      if (isAutoAI) {
+        btn.classList.add('active');
+        btn.innerText = 'IA AUTO ON';
+        analyzeWithAI(false);
+      } else {
+        btn.classList.remove('active');
+        btn.innerText = 'IA AUTO OFF';
+      }
+    }
+
+    function startAutoRefresh() {
+      clearInterval(autoRefreshTimer);
+      const sec = Number(document.getElementById('refresh-interval').value) || 30;
+      autoRefreshTimer = setInterval(() => {
+        if (isAutoRefresh && !document.hidden) {
+          loadMarketData(true);
+        }
+      }, sec * 1000);
+    }
+
+    function updateSignalBanner(rawText, isSimulated) {
+      const banner = document.getElementById('signal-banner');
+      banner.style.display = 'block';
+      banner.className = 'signal-banner';
+
+      if (isSimulated) {
+        banner.classList.add('sig-wait');
+        banner.innerText = 'AGUARDAR • DADOS SIMULADOS (NÃO OPERAR)';
+        return;
+      }
+
+      const upper = rawText.toUpperCase();
+      if (upper.includes('COMPRA') || upper.includes('CALL')) {
+        banner.classList.add('sig-buy');
+        banner.innerText = 'SINAL IA: COMPRA / CALL (CONFIRMAR CANDLE)';
+      } else if (upper.includes('VENDA') || upper.includes('PUT')) {
+        banner.classList.add('sig-sell');
+        banner.innerText = 'SINAL IA: VENDA / PUT (CONFIRMAR CANDLE)';
+      } else {
+        banner.classList.add('sig-wait');
+        banner.innerText = 'SINAL IA: AGUARDAR GATILHO';
+      }
+    }
+
+    function formatAIResponse(text) {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    async function analyzeWithAI(isAuto = false) {
+      const apiKey = document.getElementById('gemini-key').value.trim();
+      const output = document.getElementById('ai-output');
+      if (!apiKey) {
+        if (!isAuto) alert('Cole sua API Key gratuita do Google AI Studio primeiro.');
+        return;
+      }
+
+      const cardClose = document.getElementById('m-close').innerText.trim();
+      const cardEma = document.getElementById('m-ema').innerText.trim();
+      const cardVwap = document.getElementById('m-vwap').innerText.trim();
+      const cardRsi = document.getElementById('m-rsi').innerText.trim();
+
+      if (!latestCandles.length && (!cardClose || cardClose === '-')) {
+        output.style.display = 'block';
+        output.innerText = 'Aguarde os candles carregarem antes de analisar com a IA.';
+        return;
+      }
+
+      localStorage.setItem('gemini_key_saved', apiKey);
+      lastAICallTs = Date.now();
+      output.style.display = 'block';
+      if (!isAuto) {
+        output.innerText = 'Calculando direção, gatilho e risco...';
+      }
+
+      const tickerVal = latestIndicators.ticker;
+      const intervalVal = latestIndicators.interval;
+      const closeVal = cardClose;
+      const emaVal = cardEma;
+      const vwapVal = cardVwap;
+      const rsiVal = cardRsi;
+      const origemDados = latestIndicators.isSimulated
+        ? 'SIMULADO (sem retorno real — recomendar AGUARDAR)'
+        : `${latestIndicators.sourceName} • Candle ${latestIndicators.lastCandleTime}`;
+
+      const recent = latestCandles
+        .slice(-10)
+        .map(c => `A:${c.open} M:${c.high} m:${c.low} F:${c.close}`)
+        .join(' | ');
+
+      const prompt = `Você é um copiloto técnico de operações rápidas. Analise ${tickerVal} no gráfico de ${intervalVal} (${origemDados}).
+Indicadores atuais: Preço ${closeVal} | EMA9/21: ${emaVal} | VWAP (dia): ${vwapVal} | IFR(14): ${rsiVal}.
+Últimos 10 candles: ${recent}.
+Responda em no máximo 4 linhas curtas e diretas para leitura rápida na tela:
+1. Direção: comece exatamente com COMPRA / CALL, VENDA / PUT ou AGUARDAR.
+2. Gatilho: o que confirmar no candle ao vivo antes de clicar.
+3. Invalidação: nível ou condição que cancela o sinal (ex.: perda da VWAP/EMA9 ou IFR esticado).`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          updateSignalBanner(text, latestIndicators.isSimulated);
+          output.innerHTML = formatAIResponse(text);
+        } else {
+          const apiMsg = data.error?.message || JSON.stringify(data).slice(0, 220);
+          output.innerText = `Erro da API (${res.status}): ${apiMsg}`;
+        }
+      } catch (e) {
+        output.innerText = `Erro de conexão com a API do Gemini: ${e.message}`;
+      }
+    }
+
+    window.onload = () => {
+      const savedKey = localStorage.getItem('gemini_key_saved');
+      const savedBrapi = localStorage.getItem('brapi_token_saved');
+      const savedInterval = localStorage.getItem('refresh_interval_sec');
+      if (savedKey) document.getElementById('gemini-key').value = savedKey;
+      if (savedBrapi) document.getElementById('brapi-token').value = savedBrapi;
+      if (savedInterval) document.getElementById('refresh-interval').value = savedInterval;
+      initChart();
+      loadMarketData();
+      startAutoRefresh();
+    };
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js")
+          .catch(err => console.error("Falha ao registrar o app:", err));
+      });
+    }
+  </script>
+</body>
+</html>
