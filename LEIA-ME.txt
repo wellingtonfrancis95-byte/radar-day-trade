@@ -1,0 +1,41 @@
+RADAR DAY TRADE PRO — PACOTE PWA PARA IPHONE
+
+O que vem neste pacote:
+- manifest.webmanifest: identifica o app e define como ele abre.
+- service-worker.js: permite guardar a estrutura básica e abrir a interface já visitada sem conexão.
+- icon-192.png e icon-512.png: ícones do app.
+
+IMPORTANTE
+Este pacote é complementar ao HTML que você enviou. Salve seu código completo com o nome index.html na mesma pasta destes arquivos. Não substitua seu código pelo README.
+
+1) No <head> do seu index.html, antes de </head>, adicione:
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
+2) Antes de </body>, depois do seu código JavaScript, adicione:
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js")
+        .catch(err => console.error("Falha ao registrar o app:", err));
+    });
+  }
+</script>
+
+3) Publique TODOS os arquivos da pasta em uma hospedagem HTTPS (por exemplo, GitHub Pages).
+   O endereço precisa abrir o index.html e os outros arquivos precisam estar no mesmo diretório.
+
+4) No iPhone:
+   - Abra o endereço no Safari.
+   - Toque em Compartilhar.
+   - Escolha "Adicionar à Tela de Início".
+   - Confirme o nome Radar Day Trade.
+
+LIMITAÇÕES E SEGURANÇA
+- A instalação na Tela de Início não transforma o site em um app nativo da App Store.
+- A interface pode abrir sem internet se já tiver sido carregada, mas cotações, Gemini e APIs precisam de conexão.
+- O service worker não armazena respostas de mercado nem dados privados.
+- A chave Gemini e o token Brapi ficam no navegador/localStorage. Não distribua publicamente uma chave pessoal; para uso por outras pessoas, o ideal é usar um servidor intermediário seguro.
+- O código original pode exibir candles simulados quando as fontes reais falham. Não opere com dados simulados.
+- Dados da B3 podem ter atraso e dependem do plano/fonte de dados.
